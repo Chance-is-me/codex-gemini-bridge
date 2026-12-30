@@ -1,0 +1,212 @@
+--- a/internal/app/app.go
++++ b/internal/app/app.go
+@@ -76,6 +76,12 @@
+ 		cfg.AdminToken = envTok
+ 	}
+ 
++	// Require the local profile even when a default config is accidentally loaded.
++	if !safeBridgeConfig(cfg) {
++		fmt.Fprintln(os.Stderr, "invalid bridge configuration, check the listener, model and account bindings")
++		os.Exit(1)
++	}
++
+ 	// boot DB and load proxy pool
+ 	getDB()
+ 	initRuntimeConfig() // 面板改过的运行时配置盖在启动配置之上
+@@ -87,6 +93,8 @@
+ 	startScheduler()
+ 
+ 	mux := http.NewServeMux()
++	mux.HandleFunc("/v1/local/account", requireAPIKey(localQuota))
++	mux.HandleFunc("/v1/local/status", requireAPIKey(localStatus))
+ 	mux.HandleFunc("/v1/models", requireAPIKey(func(w http.ResponseWriter, r *http.Request) {
+ 		switch r.Method {
+ 		case "OPTIONS":
+--- a/internal/app/config.go
++++ b/internal/app/config.go
+@@ -7,6 +7,10 @@
+ )
+ 
+ type Config struct {
++	PersonalOnly   bool   `json:"personal_only"`
++	PrimaryHash    string `json:"primary_hash"`
++	SecondaryHash  string `json:"secondary_hash"`
++	SecondarySlot  int    `json:"secondary_slot"`
+ 	Port           int    `json:"port"`
+ 	Host           string `json:"host"`
+ 	RetryAttempts  int    `json:"retry_attempts"`
+--- a/internal/app/gemini.go
++++ b/internal/app/gemini.go
+@@ -74,6 +74,7 @@
+ 
+ // ModelConfig holds the server-side model id plus the legacy MODE_CATEGORY value.
+ type ModelConfig struct {
++	PersonalSlot int
+ 	// HexID 走 x-goog-ext-525001261-jspb header，是服务端唯一认的模型开关。
+ 	// 实测：不发这个 header 时 inner[79] 取 1..6 全部落到 3.5 Flash-Lite；
+ 	// header 写 3.6 而 inner[79] 写 6 时拿到的是 3.6 —— header 压过 inner[79]。
+@@ -186,7 +187,7 @@
+ 	// 实测 Ultra 号回报 "4 Hydrogen High"；免费号回报普通 "4 Hydrogen"（没有 High 档）。
+ 	"gemini-4-hydrogen-thinking": {HexID: hexHydrogen4, Mode: 1, Thinking: true, Upstream: "4 Hydrogen", Desc: "4 Hydrogen with extended thinking (High tier on paid accounts; free accounts get the normal tier); needs a signed-in cookie"},
+ 	// 4 Neon + 扩展思考：实测回报 "4 Neon High"，思考链走 [4][0][37][0][0]。
+-	"gemini-4-neon-thinking": {HexID: hexNeon4, Mode: 3, Thinking: true, Upstream: "4 Neon", UpstreamAliases: []string{"3.1 Pro"}, Desc: "4 Neon with extended thinking; currently answers at the normal tier (the request slot that stops Neon from hanging disables High); needs a signed-in PAID/Ultra account"},
++	"gemini-4-neon-thinking": {HexID: hexNeon4, Mode: 3, Thinking: true, Upstream: "4 Neon", UpstreamAliases: []string{"3.1 Pro"}, Desc: "4 Neon with extended thinking; the bridge requires the upstream High label; needs a signed-in PAID/Ultra account"},
+ 	// 4 Argon + 扩展思考：Mode=8（选 Argon）+ inner[80]=2（上游现在把这档叫 "High"）。
+ 	// 实测回报 "4 Argon High" 且带思考链（硬题 985 字符，走既有 [4][0][37][0][0] 路径，
+ 	// 无需改抽取代码）→ 映射成 reasoning_content。付费/Ultra 专属。
+@@ -595,7 +596,7 @@
+ 			return res, err
+ 		}
+ 		res, err = next, nextErr
+-		if !retryOnAnotherAccount(res, err, mc, exclude) {
++		if cfg.PersonalOnly || !retryOnAnotherAccount(res, err, mc, exclude) {
+ 			return res, err
+ 		}
+ 	}
+@@ -706,7 +707,18 @@
+ 		tried[acct.ID] = true
+ 		// 归属先记上：这一轮失败了也留痕，面板上看得出是哪个号在坏
+ 		cookieID, cookieLabel = acct.ID, accountDisplayName(acct)
++		if cfg.PersonalOnly {
++			if !safeBridgeRuntime() || !localProfile(acct, mc.PersonalSlot) {
++				return attrib(errUnconfirmedAccount)
++			}
++			cookieLabel = accountDisplayName(acct)
++			// Always verify the signed-in identity before sending user text.
++			invalidateXSRF(acct.Cookie)
++		}
+ 		tok, err := getXSRF(acct.Cookie, acct.AuthUser, proxyURL)
++		if cfg.PersonalOnly && err != nil {
++			return attrib(err)
++		}
+ 		if err == nil {
+ 			cookieStr, sapisid, xsrfToken = acct.Cookie, extractSAPISID(acct.Cookie), tok
+ 			authUser = acct.AuthUser
+@@ -813,6 +825,10 @@
+ 		cookieID, cookieLabel = 0, ""
+ 	}
+ 
++	if cfg.PersonalOnly && (cookieStr == "" || xsrfToken == "" || authUser != mc.PersonalSlot || approvedHash(authUser) == "") {
++		return attrib(errUnconfirmedAccount)
++	}
++
+ 	// endpoint 要等号和出口都定下来才能拼：
+ 	//   - 路径带 /u/N 才落到第 N 个号，而上面的循环可能换了号（序号跟着变）
+ 	//   - currentBL 可能顺手踢一次后台抓取，那个抓取必须跟正式请求走同一个出口，
+@@ -1260,6 +1276,10 @@
+ 				go deleteConversation(cid, cookieStr, sapisid, xsrfToken, proxyURL, authUser)
+ 			}
+ 		}
++		// A non-streaming response must also identify the actual thinking tier.
++		if cfg.PersonalOnly && mc.HexID == hexNeon4 && mc.thinkWire() == thinkingExtended && modelDowngraded(mc, result.UpstreamModel) {
++			return result, fmt.Errorf("Neon High could not be verified")
++		}
+ 		return result, nil
+ 	}
+ 	if lastErr != nil {
+--- a/internal/app/mcp.go
++++ b/internal/app/mcp.go
+@@ -26,10 +26,11 @@
+ const mcpProtocolVersion = "2025-06-18"
+ 
+ type rpcRequest struct {
+-	JSONRPC string          `json:"jsonrpc"`
+-	ID      json.RawMessage `json:"id,omitempty"`
+-	Method  string          `json:"method"`
+-	Params  json.RawMessage `json:"params,omitempty"`
++	localSlot int
++	JSONRPC   string          `json:"jsonrpc"`
++	ID        json.RawMessage `json:"id,omitempty"`
++	Method    string          `json:"method"`
++	Params    json.RawMessage `json:"params,omitempty"`
+ }
+ 
+ type rpcResponse struct {
+@@ -81,6 +82,16 @@
+ 		writeMCPHTTPError(w, nil, -32700, "parse error")
+ 		return
+ 	}
++	req.localSlot = requestedProfile(r)
++	if cfg.PersonalOnly && req.Method == "tools/call" {
++		var tool struct {
++			Name string `json:"name"`
++		}
++		if json.Unmarshal(req.Params, &tool) != nil || tool.Name != "web_search" {
++			writeMCPHTTPError(w, req.ID, -32601, "only web_search is available in bridge mode")
++			return
++		}
++	}
+ 	resp := dispatchMCP(&req)
+ 	if resp == nil {
+ 		w.WriteHeader(http.StatusAccepted) // 通知：无响应体
+@@ -145,7 +156,7 @@
+ 			if query == "" {
+ 				return ok(toolTextError("query 不能为空"))
+ 			}
+-			text, err := mcpWebSearch(query)
++			text, err := mcpWebSearch(query, req.localSlot)
+ 			if err != nil {
+ 				return ok(toolTextError("搜索失败: " + err.Error()))
+ 			}
+@@ -212,11 +223,15 @@
+ }
+ 
+ // mcpWebSearch 执行一次联网搜索，返回"答案 + 来源清单"的文本。
+-func mcpWebSearch(query string) (string, error) {
++func mcpWebSearch(query string, slot int) (string, error) {
+ 	mc, ok := Models[rtCfg().DefaultModel]
+ 	if !ok || mc.Retired != "" {
+ 		mc = Models[fallbackDefaultModel]
+ 	}
++	if cfg.PersonalOnly {
++		mc = Models["gemini-4-neon-thinking"]
++	}
++	mc.PersonalSlot = slot
+ 	res, err := streamGenerate(query, query, mc, nil, nil)
+ 	if err != nil {
+ 		return "", err
+--- a/internal/app/server.go
++++ b/internal/app/server.go
+@@ -277,7 +277,12 @@
+ 		writeJSON(w, 400, map[string]interface{}{"error": map[string]string{"message": err.Error()}})
+ 		return
+ 	}
++	// Default a bare Neon request to High.
++	if cfg.PersonalOnly && modelName == "gemini-4-neon" && getStr(req, "reasoning_effort") == "" {
++		modelName, modelCfg = "gemini-4-neon-thinking", Models["gemini-4-neon-thinking"]
++	}
+ 	modelCfg = withThinking(modelName, modelCfg, effortThinking(getStr(req, "reasoning_effort")))
++	modelCfg.PersonalSlot = requestedProfile(r)
+ 
+ 	messagesRaw, _ := req["messages"].([]interface{})
+ 	var messages []map[string]interface{}
+--- a/internal/app/strict_model.go
++++ b/internal/app/strict_model.go
+@@ -200,6 +200,15 @@
+ func modelDowngraded(mc ModelConfig, reported string) bool {
+ 	want := foldModelName(mc.Upstream)
+ 	got := foldModelName(reported)
++	if cfg.PersonalOnly && mc.HexID == hexNeon4 && mc.thinkWire() == thinkingExtended {
++		// A plain Neon response or missing tier cannot satisfy Neon High.
++		return got != "neon high" && got != "4 neon high"
++	}
++	// Current Gemini UI drops the "4 " prefix. Accept exact names only.
++	switch got {
++	case "neon", "hydrogen", "carbon":
++		got = "4 " + got
++	}
+ 	if want == "" || got == "" {
+ 		return false
+ 	}
+--- a/internal/app/xsrf.go
++++ b/internal/app/xsrf.go
+@@ -330,6 +330,9 @@
+ 	if err != nil {
+ 		return xsrfEntry{}, err
+ 	}
++	if cfg.PersonalOnly && cookie != "" && !activeAccountMatches(body, authuser, approvedHash(authuser)) {
++		return xsrfEntry{}, errUnconfirmedAccount
++	}
+ 	e := xsrfEntry{fetched: time.Now()}
+ 	if m := snlm0eRe.FindSubmatch(body); m != nil {
+ 		e.token = string(m[1])

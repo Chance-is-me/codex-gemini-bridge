@@ -1,0 +1,8 @@
+* text=auto
+*.cmd text eol=crlf
+*.sh text eol=lf
+*.patch -text
+*.py text eol=lf
+*.go text eol=lf
+*.patch -whitespace
+*.url text eol=crlf

@@ -1,0 +1,3 @@
+[submodule "upstream/gemini-web2api-go"]
+	path = upstream/gemini-web2api-go
+	url = https://github.com/zexadev/gemini-web2api-go.git
