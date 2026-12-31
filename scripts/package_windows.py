@@ -7,6 +7,9 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from release_files import add_common  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 URL = "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip"
 SHA = "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
@@ -27,19 +30,8 @@ with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED, compresslevel=7) as out:
             .replace(b"\r\n", b"\n")
             .replace(b"\n", b"\r\n"),
         )
-    for name in [
-        "bridge/bridge.py",
-        "bridge/control.py",
-        "scripts/manage.py",
-        "windows/setup.py",
-        "dist/gateway.exe",
-        "dist/THIRD-PARTY.txt",
-        "templates/AGENTS.md",
-        "gateway/LICENSE.upstream",
-        "LICENSE",
-        "NOTICE.md",
-        "SECURITY.md",
-    ]:
+    add_common(out)
+    for name in ["windows/setup.py", "dist/gateway.exe", "dist/THIRD-PARTY.txt"]:
         out.writestr(name, (ROOT / name).read_bytes())
     out.writestr(
         "先读我.txt", (ROOT / "docs/windows.md").read_text("utf-8").encode("utf-8-sig")

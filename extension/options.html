@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>连接本机 Gemini Bridge</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="pair.css">
+</head>
+<body><main>
+<div class="brand"><b>✦</b> Codex × Gemini</div>
+<h1>连接这台电脑</h1>
+<p>先在当前 Chrome 个人资料中登录自己的 Gemini 账号，然后在这里启用同步。</p>
+<section>
+<h2>本机网关</h2>
+<code>http://127.0.0.1:18083</code>
+<p id="state" role="status" aria-live="polite">正在检查本机服务…</p>
+</section>
+<h2>启用前请确认</h2>
+<p>上游扩展会读取 Gemini 的登录 Cookie 并定期同步到本机。登录数据保存在本机网关中，可用于访问账号。同一浏览器资料可能包含多个 Google 账号。建议使用独立的个人资料，不要混用公司账号。</p>
+<p>停用后扩展会停止更新，已保存的会话仍需在管理页移除。</p>
+<div class="actions"><button class="primary" id="enable" disabled>我已了解，启用本机同步</button>
+<button id="stop" hidden>停止同步</button>
+<a href="http://127.0.0.1:18083/status" target="_blank" rel="noreferrer">查看用量 ↗</a>
+</div>
+</main><script src="options.js"></script></body></html>

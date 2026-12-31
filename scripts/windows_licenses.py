@@ -3,7 +3,8 @@
 import sys
 from pathlib import Path
 
-goroot, dist = map(Path, sys.argv[1:])
+goroot, dist = map(Path, sys.argv[1:3])
+platform = sys.argv[3] if len(sys.argv) > 3 else "windows"
 
 
 def notices(root):
@@ -24,7 +25,7 @@ def notices(root):
 
 
 blocks = ["Go runtime and standard library\n" + notices(goroot)]
-for row in (dist / "windows-deps.txt").read_text().splitlines():
+for row in (dist / f"{platform}-deps.txt").read_text().splitlines():
     if not row:
         continue
     module, version, loc = row.split(" ", 2)
@@ -39,7 +40,7 @@ for row in (dist / "windows-deps.txt").read_text().splitlines():
         )
     else:
         blocks.append(module + " " + version + "\n" + notices(Path(loc)))
-(dist / "THIRD-PARTY.txt").write_text(
-    ("\n\n" + "=" * 66 + "\n\n").join(blocks), encoding="utf-8"
-)
+(
+    dist / ("THIRD-PARTY.txt" if platform == "windows" else "THIRD-PARTY-macos.txt")
+).write_text(("\n\n" + "=" * 66 + "\n\n").join(blocks), encoding="utf-8")
 print("Third-party notice groups:", len(blocks))

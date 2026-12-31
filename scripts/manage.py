@@ -87,6 +87,18 @@ def settings(primary, secondary="", slot=0):
     )
 
 
+def extension():
+    # Prepare a local directory only. The user loads and authorizes the unpacked extension.
+    prepare()
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from pairing import prepare_extension
+
+    folder = prepare_extension(STATE, store)
+    print("Chrome 扩展已准备好，尚未更改浏览器设置。")
+    print("扩展目录", folder)
+    return folder
+
+
 def install():
     gateway = ROOT / "dist" / GATEWAY
     if not gateway.is_file():
@@ -101,6 +113,7 @@ def install():
         Path(__file__),
     ):
         store(BIN / path.name, path.read_bytes(), 0o700 if path == gateway else 0o600)
+    extension()
     print("Installed program files in", BIN)
     print("Existing accounts, settings, and Codex configuration were left unchanged.")
 
@@ -115,21 +128,19 @@ def configure(single=False):
         raise SystemExit("Use an interactive terminal for initial configuration.")
     if single:
         print(
-            "只绑定一个个人账号。输入该账号在 Gemini 显示的邮箱，输入时不回显。不要输入密码。"
+            "请输入 Gemini 个人邮箱，仅用于核对身份。登录会话由扩展同步。不要输入密码。"
         )
         first = identity(getpass.getpass("个人邮箱（输入后按回车）: "))
         second, slot = "", 0
     else:
         print(
-            "Enter only addresses you control. Input is hidden. Never enter a password or browser session."
+            "只需核对个人邮箱，防止账号顺序变化后用错账号。输入时不回显，切勿填写密码。"
         )
-        first = identity(getpass.getpass("Default Gemini address (slot 0): "))
-        other = getpass.getpass(
-            "Optional second address in the same session (Enter to omit): "
-        ).strip()
+        first = identity(getpass.getpass("默认 Gemini 个人邮箱（输入后回车）: "))
+        other = getpass.getpass("第二个个人邮箱（可选，只有一个就直接回车）: ").strip()
         second = identity(other) if other else ""
         slot = (
-            int(input("Second account's slot, 1 through 9: ").strip()) if second else 0
+            int(input("备用账号网页地址 /u/N/ 里的 N (1–9): ").strip()) if second else 0
         )
     config = settings(first, second, slot)
     for name, prefix in [("admin-token", ""), ("local.key", "sk-gemini-")]:
@@ -143,7 +154,7 @@ def configure(single=False):
     store(STATE / "config.json", json.dumps(config, indent=2) + "\n")
     print("Saved settings in", STATE)
     print(
-        "Use the local admin-token file to sign in to the local admin panel. Do not share it."
+        "请在 Chrome 中加载本机生成的 chrome-extension 文件夹。邮箱只用于防止调用错误的账号。"
     )
 
 
@@ -179,6 +190,8 @@ def start():
         "ADMIN_TOKEN": read("admin-token"),
         "API_KEY": read("local.key"),
     }
+    if (STATE / "extension.key").is_file():
+        env["BRIDGE_PAIRING_KEY"] = read("extension.key")
     os.chdir(STATE)
     args = [str(binary), "--config", str(STATE / "config.json")]
     if WINDOWS:
@@ -267,6 +280,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = {
         "install": install,
+        "extension": extension,
         "init": configure,
         "start": start,
         "codex": codex,

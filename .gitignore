@@ -39,3 +39,7 @@ secondary.enabled
 *.wav
 *.mp3
 *.pdf
+
+# Generated per-machine extensions
+chrome-extension/
+pair.json

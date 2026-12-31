@@ -23,6 +23,16 @@
  	mux.HandleFunc("/v1/models", requireAPIKey(func(w http.ResponseWriter, r *http.Request) {
  		switch r.Method {
  		case "OPTIONS":
+@@ -152,7 +161,8 @@
+ 		mux.HandleFunc("/admin/api/config", requireAuth(handleAdminConfig))
+ 		mux.HandleFunc("/admin/api/cookies", requireAuth(handleAdminCookies))
+ 		mux.HandleFunc("/admin/api/cookies/", requireAuth(handleAdminCookieItem))
+-		mux.HandleFunc("/admin/api/cookies/sync", requireAuth(handleAdminCookieSync))
++		mux.HandleFunc("/v1/local/extension", extensionCheck)
++		mux.HandleFunc("/admin/api/cookies/sync", extensionAccess(handleAdminCookieSync))
+ 		mux.HandleFunc("/admin/api/cookies/check-all", requireAuth(handleAdminCookieCheckAll))
+ 		mux.HandleFunc("/admin/api/cookies/dead", requireAuth(handleAdminCookieDead))
+ 		mux.HandleFunc("/admin/api/test", requireAuth(handleAdminTest))
 --- a/internal/app/config.go
 +++ b/internal/app/config.go
 @@ -7,6 +7,10 @@

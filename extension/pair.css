@@ -1,0 +1,6 @@
+body{margin:0;padding:7vh 20px;font-size:15px;line-height:1.7;color:CanvasText;background:Canvas}
+main{margin:auto;max-width:560px}h1{font-size:28px}.brand{margin-bottom:20px;font-weight:600}.brand b{font-size:24px;color:#6188f6}
+h2{font-size:17px}section{padding:16px 22px;margin:26px 0;border:1px solid #82879966;border-radius:16px}
+section h2{margin:0}section p{margin:4px 0 0;font-size:14px}
+button{font-size:14px;border:none;border-radius:9px;padding:10px 16px;background:#8882;cursor:pointer}button.primary{background:#365ed2;color:white}button:disabled{opacity:.6;cursor:default}
+a{margin-left:auto;text-decoration:none;color:LinkText}.actions{margin-top:24px}#state[data-good="yes"]{color:light-dark(#087052,#6dddb6)}

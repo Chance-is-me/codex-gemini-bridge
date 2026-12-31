@@ -1,7 +1,5 @@
 """Windows single-account entry point. No elevation or browser automation."""
 
-import datetime
-import json
 import os
 import shutil
 import subprocess
@@ -11,96 +9,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import manage  # noqa: E402
+import registration  # noqa: E402
 
-START = "# BEGIN codex-gemini-bridge"
-END = "# END codex-gemini-bridge"
-RSTART = "<!-- BEGIN codex-gemini-bridge -->"
-REND = "<!-- END codex-gemini-bridge -->"
 CODEX = Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex"))
 RUNTIME = manage.STATE / "runtime"
 PY = RUNTIME / "python.exe"
-
-
-def managed(old, begin, end, section):
-    if old.count(begin) != old.count(end) or old.count(begin) > 1:
-        raise ValueError("配置中的标记不完整，请先检查原文件。")
-    if begin in old:
-        left, rest = old.split(begin, 1)
-        if end not in rest:
-            raise ValueError("配置标记顺序异常。")
-        old = left + rest.split(end, 1)[1].removeprefix("\n")
-    if not section:
-        return old
-    sep = "\n" if old and not old.endswith("\n") else ""
-    return old + sep + begin + "\n" + section.strip() + "\n" + end + "\n"
-
-
-def block():
-    args = ["-I", "-X", "utf8", "-B", str(manage.BIN / "bridge.py")]
-    return "\n".join(
-        [
-            "[mcp_servers.gemini_web]",
-            "command = " + json.dumps(str(PY), ensure_ascii=False),
-            "args = " + json.dumps(args, ensure_ascii=False),
-            "startup_timeout_sec = 12",
-            "tool_timeout_sec = 450",
-        ]
-    )
+RSTART = registration.RSTART
 
 
 def register(remove=False):
-    import tomllib
-
-    CODEX.mkdir(parents=True, exist_ok=True)
-    config = CODEX / "config.toml"
-    rules = CODEX / "AGENTS.md"
-    changes = {}
-    for path, begin, end in ((config, START, END), (rules, RSTART, REND)):
-        if path.is_symlink():
-            raise ValueError("请手动合并符号链接中的配置。")
-        old = path.read_text("utf-8-sig") if path.exists() else ""
-        if remove and begin not in old:
-            continue
-        section = ""
-        if not remove:
-            if path == config:
-                current = tomllib.loads(old).get("mcp_servers", {})
-                if "gemini_web" in current and START not in old:
-                    raise ValueError("已有同名工具。为保留原设置，未改动配置。")
-                section = block()
-            else:
-                section = (ROOT / "templates/AGENTS.md").read_text("utf-8")
-        new = managed(old, begin, end, section)
-        if path == config:
-            tomllib.loads(new)
-        if old != new:
-            changes[path] = new
-    if not changes:
-        return
-    backup = (
-        manage.STATE / "backups" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    )
-    backup.mkdir(parents=True)
-    saved = {}
-    for path in changes:
-        saved[path] = path.read_bytes() if path.exists() else None
-        if saved[path] is not None:
-            manage.store(backup / path.name, saved[path])
-    written = []
-    try:
-        for path, content in changes.items():
-            if (path.read_bytes() if path.exists() else None) != saved[path]:
-                raise ValueError("原配置刚被改动，请重试。")
-            manage.store(path, content)
-            written.append(path)
-    except Exception:
-        for path in written:
-            if saved[path] is None:
-                path.unlink()
-            else:
-                manage.store(path, saved[path])
-        raise
-    print("原有文件的备份目录", backup)
+    registration.register(CODEX, PY, remove=remove)
 
 
 def install():
@@ -113,6 +31,7 @@ def install():
     print("将备份并合并以下目录里的 config.toml 和 AGENTS.md", CODEX)
     if input("输入 Y 同意安装，其他输入取消 [y/N] ").strip().lower() != "y":
         return
+    registration.register(CODEX, PY, validate_only=True)
     manage.prepare()
     if (manage.STATE / "secondary.enabled").exists():
         raise SystemExit("已有双账号配置，单账号安装向导不会覆盖它。")
@@ -123,7 +42,9 @@ def install():
         raise SystemExit("运行目录不可为符号链接。")
     shutil.copytree(ROOT / "runtime", RUNTIME, dirs_exist_ok=True)
     register()
-    print("完成。请运行 2-Start.cmd，再按《先读我》连接本机 Gemini 会话。")
+    print(
+        "完成。请运行 2-Start.cmd，再在 Chrome 扩展页加载上面显示的目录，打开扩展设置确认授权。"
+    )
 
 
 def run():
@@ -149,7 +70,7 @@ def run():
     if action == "start":
         print("网关运行期间请保留这个窗口，可最小化。按 Ctrl+C 停止。", flush=True)
         print("用量与账号  http://127.0.0.1:18083/status", flush=True)
-        print("首次使用请点网页下方的「管理登录会话」。", flush=True)
+        print("首次使用请按网页下方的 Chrome 扩展指引授权。", flush=True)
         print("管理口令保存在", manage.STATE / "admin-token", flush=True)
         manage.start()
     raise SystemExit("未知操作。")

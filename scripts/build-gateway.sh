@@ -32,7 +32,20 @@ mkdir -p "$root/dist"
 case "${1:-native}" in
   native) output=gateway ;;
   windows) export GOOS=windows GOARCH=amd64; output=gateway.exe ;;
-  *) echo "Use: sh scripts/build-gateway.sh [native|windows]" >&2; exit 1 ;;
+  macos)
+    [ "$(uname -s)" = Darwin ] || { echo "Universal build needs macOS" >&2; exit 1; }
+    for arch in arm64 amd64; do
+      GOOS=darwin GOARCH=$arch go build -mod=readonly -trimpath -p 4 -ldflags='-s -w' -o "$build/$arch" .
+    done
+    /usr/bin/lipo -create "$build/arm64" "$build/amd64" -output "$root/dist/gateway.macos"
+    /usr/bin/codesign --force --sign - "$root/dist/gateway.macos"
+    /usr/bin/codesign --verify --strict "$root/dist/gateway.macos"
+    "$root/dist/gateway.macos" --version
+    go list -deps -mod=readonly -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' . | sort -u > "$root/dist/macos-deps.txt"
+    python3 -I "$root/scripts/windows_licenses.py" "$(go env GOROOT)" "$root/dist" macos
+    exit 0 ;;
+
+  *) echo "Use: sh scripts/build-gateway.sh [native|windows|macos]" >&2; exit 1 ;;
 esac
 go build -mod=readonly -trimpath -p 4 -ldflags='-s -w' -o "$build/$output" .
 cp "$build/$output" "$root/dist/$output.new"

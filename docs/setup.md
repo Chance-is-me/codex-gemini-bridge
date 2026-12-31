@@ -1,6 +1,6 @@
 # 源码安装、验证和卸载
 
-Windows 单账号用户请看 [Windows 入门](windows.md)。这页介绍 macOS 和 Linux。
+普通用户优先下载发行包，见 [Mac 入门](macos.md) 或 [Windows 入门](windows.md)。这页是手动源码安装说明。
 
 ## 构建
 
@@ -15,10 +15,11 @@ python3 -I -B scripts/manage.py init
 
 ## 配置个人会话
 
-1. 运行 `python3 -I -B scripts/manage.py start` 并保留终端。确认服务启动成功。仅使用 [本机管理页](http://127.0.0.1:18083/admin/)。
-2. 通过本地文本编辑器查看 `~/.local/share/codex-gemini-bridge/admin-token`，在本机管理页登录。不要把管理口令发给模型。
-3. 使用独立浏览器个人资料，在 Gemini 网页中登录自己的账号。按 [上游的会话配置说明](https://github.com/zexadev/gemini-web2api-go/tree/v4.37.0#readme) 在本机管理页配置一个已授权会话。仅启用一条，序号填 0。默认账号必须对应初始化时的第一个邮箱。若使用上游可选同步扩展，只指向本机回环地址。扩展需要额外权限，使用前请检查其代码与访问范围。
-4. 打开另一个终端，在项目目录运行 `python3 -I -B bridge/control.py accounts`。核对 `verified` 和两个用量窗口。身份或用量验证失败时，工具不会发送问题。网页模型可用性仍需一次真实的内容请求才能验证。
+1. 运行 `python3 -I -B scripts/manage.py start`，保留终端。查看 [本机用量](http://127.0.0.1:18083/status)。
+2. 首选 [Chrome 扩展接入](extension.md)。安装器已经在用户私有目录中准备了本机扩展。加载完成后，需要本人点击确认启用。
+3. 另开终端，在仓库根目录运行 `python3 -I -B bridge/control.py accounts`。检查 `verified` 和两个用量窗口。模型是否能实际返回 High 需通过一次真实调用核验。
+
+若不能使用扩展，可在受口令保护的[本机管理页](http://127.0.0.1:18083/admin/)按上游说明配置已授权会话。只启用一条默认会话。管理口令位于用户私有目录下的 `admin-token`，不要发给模型。
 
 ## 添加到 Codex
 
@@ -39,7 +40,7 @@ python3 -I -B scripts/manage.py init
 
 ## 网页查看状态和可选自启
 
-在浏览器打开 [用量与账号](http://127.0.0.1:18083/status)。首屏先显示上次数据，页面可见时按需刷新，失败时标明旧数据。未绑定会话时，点击「管理登录会话」前往[受口令保护的管理页](http://127.0.0.1:18083/admin/)。网页只展示通用账号名称，不展示个人邮箱。双账号模式的切换和 MCP 共用同一份偏好设置。
+在浏览器打开 [用量与账号](http://127.0.0.1:18083/status)。首屏先显示上次数据，页面可见时按需刷新，失败时标明旧数据。首次连接时展开「如何用 Chrome 扩展连接？」查看步骤。网页只展示通用账号名称，不展示个人邮箱。双账号模式的切换和 MCP 共用同一份偏好设置。
 
 从源码升级时，先停止旧网关并退出 Codex，更新代码后执行 `git submodule update --init --recursive`、`sh scripts/build-gateway.sh` 和 `python3 -I -B scripts/manage.py install`。不用重新初始化。按原方式启动网关，打开用量页。
 

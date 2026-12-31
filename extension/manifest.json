@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Gemini Bridge · 仅本机同步",
+  "version": "1.2.0",
+  "description": "经你确认后，用上游 Gemini Web2API Cookie Sync 将 Gemini 网页登录会话同步至本机 127.0.0.1:18083。",
+  "permissions": ["cookies", "alarms", "storage"],
+  "host_permissions": ["https://gemini.google.com/*", "https://google.com/*", "http://google.com/*", "http://127.0.0.1/*"],
+  "background": {"service_worker":"background.js"},
+  "action": {"default_title":"Gemini Bridge · 仅本机同步","default_popup":"popup.html"},
+  "options_ui": {"page":"options.html","open_in_tab":true},
+  "content_security_policy": {"extension_pages":"script-src 'self'; object-src 'none'; connect-src 'self' http://127.0.0.1:18083; base-uri 'none'; frame-ancestors 'none'"}
+}

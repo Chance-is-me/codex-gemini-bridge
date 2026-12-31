@@ -35,10 +35,12 @@ type displayRow struct {
 	Week   displayWindow `json:"week"`
 }
 type displayState struct {
-	Mode    string       `json:"mode"`
-	Usage   []displayRow `json:"usage"`
-	Pending bool         `json:"pending"`
-	Now     int64        `json:"now"`
+	Extension bool         `json:"extension"`
+	Synced    int64        `json:"synced"`
+	Mode      string       `json:"mode"`
+	Usage     []displayRow `json:"usage"`
+	Pending   bool         `json:"pending"`
+	Now       int64        `json:"now"`
 }
 
 var dash struct {
@@ -159,7 +161,7 @@ func visibleRows() []displayRow {
 func snapshot() displayState {
 	dash.Lock()
 	defer dash.Unlock()
-	return displayState{Mode: dashMode(), Usage: visibleRows(), Pending: dash.running, Now: time.Now().Unix()}
+	return displayState{Extension: extensionEnabled(), Synced: latestExtensionUpdate.Load(), Mode: dashMode(), Usage: visibleRows(), Pending: dash.running, Now: time.Now().Unix()}
 }
 
 func startDisplayRefresh() {

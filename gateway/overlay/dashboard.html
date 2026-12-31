@@ -64,6 +64,7 @@ main:has(.single){max-width:790px}
 footer{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 footer a{font-size:13px;white-space:nowrap;color:var(--blue);text-underline-offset:3px}
 @media(max-width:480px){footer{display:block}footer a{display:inline-block;margin:12px 4px}}
+.pairing{margin:17px 3px 0;color:var(--muted);font-size:14px}.pairing summary{cursor:pointer;color:var(--blue);font-weight:550}.pairing ol{padding-left:22px;line-height:1.85}.pairing code{overflow-wrap:anywhere;color:var(--text);user-select:all}.pairing p{margin:8px 0}
 </style>
 </head>
 <body>
@@ -79,6 +80,16 @@ footer a{font-size:13px;white-space:nowrap;color:var(--blue);text-underline-offs
 <button id="auto" role="switch" aria-checked="true">额度用完自动切换<i></i></button></div>
 <p class="note" id="note" role="status"></p>
 </section>
+<details id="pairing" class="pairing" hidden>
+<summary id="pairTitle">Chrome 扩展接入</summary>
+<ol>
+<li>用自己的 Chrome 个人资料登录 Gemini。建议只登录计划用于协作的账号。</li>
+<li>在 Chrome 打开 <code>chrome://extensions</code> ，开启开发者模式，选择「加载已解压的扩展程序」。</li>
+<li>选择安装器提示的 <code>chrome-extension</code> 文件夹。Mac 可按 ⇧⌘G 前往 <code>~/.local/share/codex-gemini-bridge/chrome-extension</code>。Windows 位于 <code>%LOCALAPPDATA%\CodexGeminiBridge\chrome-extension</code>。</li>
+<li>在扩展的「设置」里阅读权限并确认启用，再回这里点「刷新」。不需要手动导出 Cookie。</li>
+</ol>
+<p>扩展只向本机网关同步。浏览器里同一会话可能含多个 Google 账号的登录信息。不要分享扩展目录。</p>
+</details>
 <footer><p class="caption"><svg width="14" height="16" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 1L18 4V11C18 15 15 18 10 21C5 18 2 15 2 11V4Z"/><path d="M6 11L9 14L14 8"/></svg><span id="info">仅供本机查看</span></p><a href="/admin/" target="_blank" rel="noopener noreferrer">管理登录会话 ↗</a></footer>
 </main>
 <script nonce="__DASH__">
@@ -97,6 +108,8 @@ function when(s){
 function node(tag,cls,txt){const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;return el}
 function paint(){
  const dual=state.usage.length===2;
+ by('pairing').hidden=!state.extension;
+ by('pairTitle').textContent=state.synced?'Chrome 扩展 · 上次同步 '+updated(state.synced):'如何用 Chrome 扩展连接？';
  by('cards').classList.toggle('single',!dual);
  by('settings').hidden=!dual;
  const p=dual&&state.mode.includes('secondary')?1:0, auto=dual&&state.mode.startsWith('auto'), known=modes.includes(state.mode);
@@ -127,7 +140,7 @@ function paint(){
  }
  by('time').textContent=state.pending?'正在更新用量':state.usage.some(r=>r.failed)?'用量待更新':'';
  by('refresh').disabled=state.pending||refreshing;by('rtext').textContent=state.pending?'更新中':'刷新';
- if(!offline)by('info').textContent=state.usage.some(r=>r.failed)?'请检查网络和网页登录。首次使用请打开「管理登录会话」。':(dual?'仅供本机查看，切换对下一次协作生效。':'单账号 · 仅供本机查看，实际用量以 Gemini 为准。');
+ if(!offline)by('info').textContent=state.usage.some(r=>r.failed)?'请检查网络和网页登录。可通过 Chrome 扩展连接，或打开「管理登录会话」。':(dual?'仅供本机查看，切换对下一次协作生效。':'单账号 · 仅供本机查看，实际用量以 Gemini 为准。');
 }
 async function request(action,data){
  const id=++serial;let ctrl=new AbortController();const timeout=setTimeout(()=>ctrl.abort(),4000);
