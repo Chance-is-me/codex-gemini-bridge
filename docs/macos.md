@@ -1,23 +1,11 @@
-# Mac 快速开始
+# Mac 安装与更新
 
-适用于 Apple 芯片和 Intel Mac。先装好 Codex 和 Chrome。使用发行包时不需要下载源码、安装 Go、编译或编辑配置。安装器优先使用本机 Codex 已有的 Python 运行环境，也支持已安装的 Python 3.9 及以上版本。
+[Apple Silicon 版](https://github.com/Chance-is-me/codex-gemini-bridge/releases/latest/download/codex-gemini-bridge-macos-apple-silicon.zip) · [Intel 版](https://github.com/Chance-is-me/codex-gemini-bridge/releases/latest/download/codex-gemini-bridge-macos-intel.zip)
 
-## 一次安装
+1. macOS 12 及以上，先装好 Codex 和 Chrome。解压，双击 Codex Gemini Bridge.app，确认「安装或打开」。已有设置会备份再合并。不需要终端、Python、Go 或 Git。Mac 包是临时签名，未公证。若被系统阻止，请核对发行来源，不要禁用安全功能。
+2. 按安装网页指引，在 Chrome 加载本机生成的扩展。文件夹选择器中按 ⇧⌘G 粘贴 `~/.local/share/codex-gemini-bridge/chrome-extension`。
+3. 在扩展里识别本人账号，勾选后确认，再看用量页的验证结果。未登录或菜单没有展开时，请先在 Gemini 首页确认登录并展开头像菜单。详见 [扩展说明](extension.md)。
 
-1. 在电脑上解压 Mac ZIP，双击「安装或更新.command」。选择 1 并输入 Y。它会在当前用户下安装网关，备份并合并 Codex 配置和协作规则，设置登录启动。只需核对自己的默认 Gemini 邮箱，输入时不回显。没有第二个账号就按回车跳过。已有配置直接复用。
-2. 用自己的 Chrome 个人资料打开 Gemini 网页并登录。新标签打开 chrome://extensions ，开启「开发者模式」，点「加载已解压的扩展程序」。选择文件夹时按 ⇧⌘G，粘贴下面一行，回车确认。
+日常收藏安装器打开的网页。选择登录自启后，下次开机不需要再运行安装器。未开启时重开下载的程序即可启动服务，建议保留安装包。
 
-~/.local/share/codex-gemini-bridge/chrome-extension
-
-3. 点击扩展「Gemini Bridge · 仅本机同步」的「设置」，看清权限后点「我已了解，启用本机同步」。无需填写服务器、管理口令或粘贴 Cookie。回到解压目录双击「查看用量.webloc」，点刷新。看到用量和重置时间后，重新打开 Codex，在新对话里说“请让 Gemini 独立检查这个例子，为什么空数组不能访问下标 0？”
-
-日常直接使用 Codex。只有明确要求 Gemini 参与时才应发出内容。查用量打开 http://127.0.0.1:18083/status ，不需要启动独立面板。
-
-## 升级和排错
-
-- 从旧版升级，先退出 Codex。若之前在终端手动运行网关，先在原窗口按 Ctrl+C。旧版登录启动项由安装器处理。运行新版「安装或更新.command」，选择 1。已有邮箱和账号偏好保留，不要新建第二条会话。已加载同目录扩展时在 Chrome 点“重新加载”。
-- 检查连接，运行同一个入口并选择 2。它只核对状态和用量，不发送对话。页面提示未验证时，检查默认邮箱和登录顺序、扩展是否授权、网关是否在运行。多账号时只配置一份默认会话，详见 docs/extension.md。
-- 首次运行若 macOS 拦截，先检查下载来源和 SHA-256。此版本为本地签名，未做 Apple 公证。不要关闭系统安全功能。若缺少 Python，请先检查 Codex 运行环境或安装 Python 3.9 及以上版本。
-- 要断开，在扩展设置停止同步并在 Chrome 移除扩展，运行安装入口选择 3。会话数据和本地备份保留在 ~/.local/share/codex-gemini-bridge 下。确认不再需要后自行清理。不要把这个目录分享给其他人。
-
-扩展处理的 Google 登录 Cookie 可能包含一个浏览器资料里的多个账号，建议用只有你本人账号的独立资料。网页会话保存在本机网关数据库中，未单独加密。使用非官方网页接口前请阅读 SECURITY.md。
+更新时先退出 Codex，关闭手动运行的旧版网关，下载新包再打开。升级成功后，在 Chrome 点“重新加载”。若需卸载，再次打开同一安装器点「卸载…」并确认，最后在 Chrome 移除扩展。浏览器扩展在专用个人资料中使用更安全，不要复制本机数据目录。

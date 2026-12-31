@@ -56,8 +56,12 @@ def prepare():
             )
 
 
-def settings(primary, secondary="", slot=0):
-    if bool(secondary) != bool(slot) or not 0 <= slot <= 9 or primary == secondary:
+def settings(primary, secondary="", slot=0, *, pending_selection=False):
+    if (
+        bool(secondary) != bool(slot)
+        or not 0 <= slot <= 9
+        or (primary == secondary and not (pending_selection and not primary))
+    ):
         raise ValueError(
             "Bind one default identity and optionally a distinct slot (1-9)."
         )

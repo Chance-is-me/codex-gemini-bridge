@@ -143,18 +143,27 @@ class SetupTests(unittest.TestCase):
             self.assertNotIn("__INITIAL__", page)
             self.assertNotIn("example.invalid", page)
             for name in ["local.key", "admin-token"]:
-                self.assertNotIn((self.state/name).read_text().strip(), page)
-            headers = {"X-Local-View": token, "Content-Type": "application/json",
-                       "Origin": "http://127.0.0.1:18083"}
+                self.assertNotIn((self.state / name).read_text().strip(), page)
+            headers = {
+                "X-Local-View": token,
+                "Content-Type": "application/json",
+                "Origin": "http://127.0.0.1:18083",
+            }
             client.request("GET", "/status/state", headers=headers)
             snapshot = json.load(client.getresponse())
             self.assertEqual(len(snapshot["usage"]), 2 if dual else 1)
-            client.request("POST", "/status/mode", json.dumps(
-                {"mode": "secondary", "was": snapshot["mode"]}), headers)
+            client.request(
+                "POST",
+                "/status/mode",
+                json.dumps({"mode": "secondary", "was": snapshot["mode"]}),
+                headers,
+            )
             response = client.getresponse()
             response.read()
             self.assertEqual(response.status, 200 if dual else 403)
-            self.assertEqual(call(["status"])["mode"], "secondary" if dual else "primary")
+            self.assertEqual(
+                call(["status"])["mode"], "secondary" if dual else "primary"
+            )
             if dual:
                 self.assertEqual(call(["select", "auto"])["mode"], "auto")
                 client.request("GET", "/status/state", headers=headers)

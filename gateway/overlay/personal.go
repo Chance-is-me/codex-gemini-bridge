@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"regexp"
@@ -17,7 +18,7 @@ var activeAccountRE = regexp.MustCompile(`"oPEP7c"\s*:\s*"([^"\\]{3,254})"`)
 var errUnconfirmedAccount = errors.New("personal Gemini account not verified")
 
 func activeAccountMatches(page []byte, slot int, expected string) bool {
-	if (slot != 0 && slot != cfg.SecondarySlot) || expected == "" {
+	if (!desktopMode() && slot != 0 && slot != cfg.SecondarySlot) || expected == "" {
 		return false
 	}
 	found := activeAccountRE.FindAllSubmatch(page, 2)
@@ -37,7 +38,7 @@ func safeBridgeConfig(x Config) bool {
 	secondaryOK := x.SecondarySlot == 0 && x.SecondaryHash == "" ||
 		x.SecondarySlot >= 1 && x.SecondarySlot <= maxAuthUser &&
 			valid(x.SecondaryHash) && x.SecondaryHash != x.PrimaryHash
-	return x.PersonalOnly && valid(x.PrimaryHash) && secondaryOK &&
+	return x.PersonalOnly && ((valid(x.PrimaryHash) && secondaryOK) || (desktopMode() && len(os.Getenv("BRIDGE_UI_SECRET")) == 64)) &&
 		x.Host == "127.0.0.1" && x.Port > 1023 && x.Port < 65536 &&
 		len(x.AdminToken) >= 32 && len(os.Getenv("API_KEY")) >= 32 &&
 		x.DefaultModel == "gemini-4-neon-thinking" && x.StrictModel &&
@@ -52,6 +53,9 @@ func safeBridgeRuntime() bool {
 }
 
 func approvedHash(slot int) string {
+	if desktopMode() {
+		return selectedHash(slot)
+	}
 	if slot == 0 {
 		return cfg.PrimaryHash
 	}
@@ -67,6 +71,10 @@ func localProfile(a *CookieAccount, slot int) bool {
 		return false
 	}
 	a.AuthUser = slot
+	if desktopMode() {
+		a.Label = fmt.Sprintf("Account %d", slot)
+		return true
+	}
 	a.Label = "Primary"
 	if slot != 0 {
 		a.Label = "Secondary"
@@ -75,6 +83,9 @@ func localProfile(a *CookieAccount, slot int) bool {
 }
 
 func requestedProfile(r *http.Request) int {
+	if desktopMode() {
+		return profileHeader(r)
+	}
 	switch r.Header.Get("X-Personal-Account") {
 	case "", "primary":
 		return 0
@@ -102,7 +113,13 @@ func localQuota(w http.ResponseWriter, r *http.Request) {
 	a := list[0]
 	invalidateXSRF(a.Cookie)
 	q := quotaFor(a, time.Now())
-	rememberQuota(slot, q)
+	if !desktopMode() {
+		rememberQuota(slot, q)
+	}
+	if desktopMode() && strings.Contains(q.Error, errUnconfirmedAccount.Error()) {
+		writeJSON(w, 200, map[string]any{"verified": false, "reason": "identity"})
+		return
+	}
 	if q.Error != "" || q.Tier < 1 {
 		unavailable()
 		return
@@ -131,6 +148,12 @@ func localStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	profiles := accountList()
+	if desktopMode() {
+		a := chosen()
+		usable := len(profiles) == 1 && profiles[0].Status == "enabled" && profiles[0].AuthUser == 0 && safeBridgeRuntime()
+		writeJSON(w, 200, map[string]any{"bridge": 2, "configured": usable && len(a) > 0, "session": usable, "secondary": len(a) > 1, "synced": latestExtensionUpdate.Load()})
+		return
+	}
 	valid := len(profiles) == 1 && localProfile(&profiles[0], 0) && safeBridgeRuntime()
 	writeJSON(w, 200, map[string]any{"bridge": 1, "configured": valid, "secondary": cfg.SecondarySlot > 0})
 }

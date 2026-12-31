@@ -8,3 +8,5 @@
 
 - Chrome 会话同步使用上游 v4.37.0 随附的扩展后台和弹窗，后台脚本未改写。项目提供本机权限清单、授权选项和安装适配，沿用上游 MIT 声明。
 - Mac 安装包内含 [Tomli 2.2.1](https://pypi.org/project/tomli/2.2.1/) 的纯 Python 解析器，供没有内置 tomllib 的 Python 3.9 和 3.10 使用。MIT 声明在安装包 vendor/TOMLI-LICENSE.txt。
+
+2.0 Mac 分架构发行包采用 [Astral python-build-standalone 20261215](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) 提供的 CPython 3.13.18。发行包包含所需解释器、标准库及 LICENSE.txt，不包含包管理器。两份原始归档的下载地址和 SHA-256 固定于 installer/macos/python-lock.json。Windows 使用上文列出的官方嵌入版。桌面版另外提供可见账号菜单识别、一次性配对、账号选择和安装向导，不改写上游同步后台脚本。

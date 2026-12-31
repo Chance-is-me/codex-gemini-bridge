@@ -16,7 +16,19 @@ BASE = (
     if os.name == "nt"
     else Path.home() / ".local/share/codex-gemini-bridge"
 )
-PORT = 18083
+
+
+def gateway_port():
+    marker = BASE / "desktop-v2"
+    if not marker.is_file():
+        return 18083
+    v = int(marker.read_text("ascii").strip())
+    if not 18083 <= v <= 18103:
+        raise ValueError("invalid local port")
+    return v
+
+
+PORT = gateway_port()
 MODELS = {"neon": "gemini-4-neon-thinking"}
 EFFORT = "high"
 LIMIT = 96000
@@ -48,15 +60,69 @@ MODES = {
 }
 
 
+def desktop():
+    return (BASE / "desktop-v2").exists()
+
+
+def desktop_plan():
+    try:
+        d = json.loads((BASE / "profiles.json").read_text(encoding="utf-8"))
+        order = [f"slot-{p['slot']}" for p in d["accounts"]]
+        if (
+            d["version"] != 2
+            or len(order) != len(set(order))
+            or any(not re.fullmatch(r"slot-[0-9]{1,4}", s) for s in order)
+        ):
+            raise ValueError()
+        if type(d["auto"]) is not bool:
+            raise ValueError()
+        return order, d["auto"], d["revision"]
+    except (OSError, TypeError, KeyError, ValueError):
+        raise Notice("账号配置无效。请在本机用量页重新选择。") from None
+
+
+def account_label(key):
+    if desktop():
+        if key not in desktop_plan()[0]:
+            raise Notice("账号不在本机授权列表中。")
+        return "Account " + key.split("-")[1]
+    return NAMES[key]
+
+
+def profile_modes():
+    if not desktop():
+        return MODES
+    ids = desktop_plan()[0]
+    choices = {i: (i,) for i in ids}
+    if ids:
+        choices["primary"] = (ids[0],)
+    if len(ids) > 1:
+        choices.update(
+            auto=tuple(ids),
+            auto_secondary=(ids[1], ids[0], *ids[2:]),
+            secondary=(ids[1],),
+        )
+    return choices
+
+
 def secondary_configured():
+    if desktop():
+        return len(desktop_plan()[0]) > 1
     return (BASE / "secondary.enabled").is_file()
 
 
 def allowed_modes():
+    if desktop():
+        return tuple(profile_modes())
     return tuple(MODES) if secondary_configured() else ("primary",)
 
 
 def preference():
+    if desktop():
+        ids, auto, _ = desktop_plan()
+        if not ids:
+            return "unconfigured"
+        return "auto" if auto and len(ids) > 1 else ids[0]
     try:
         value = (BASE / "account-mode").read_text().strip()
     except OSError:
@@ -69,20 +135,35 @@ def preference():
 def save_preference(mode):
     if mode not in allowed_modes():
         raise Notice("未批准的账号选项。")
+    if desktop():
+        slot = profile_modes()[mode][0]
+        request(
+            "/v1/local/preference",
+            dict(
+                slot=int(slot.split("-")[1]),
+                auto=mode.startswith("auto"),
+                revision=desktop_plan()[2],
+            ),
+        )
+        return
     with tempfile.NamedTemporaryFile(mode="w", dir=BASE, delete=False) as f:
         f.write(mode + "\n")
     os.replace(f.name, BASE / "account-mode")
 
 
 def account_info(account):
-    if account not in NAMES or (account == "secondary" and not secondary_configured()):
+    if not desktop() and (
+        account not in NAMES or (account == "secondary" and not secondary_configured())
+    ):
         raise Notice("未批准的账号。")
     d = request("/v1/local/account", account=account)
-    rejected = dict(verified=False, name=NAMES[account])
+    rejected = dict(verified=False, name=account_label(account))
+    if isinstance(d, dict) and d.get("reason") == "identity":
+        rejected["reason"] = "identity"
     if (
         not isinstance(d, dict)
         or d.get("verified") is not True
-        or d.get("name") != NAMES[account]
+        or d.get("name") != account_label(account)
     ):
         return rejected
     windows = d.get("windows")
@@ -109,7 +190,7 @@ def account_info(account):
         ):
             return rejected
     return dict(
-        name=NAMES[account],
+        name=account_label(account),
         verified=True,
         paid=d.get("paid") is True,
         exhausted=d["exhausted"],
@@ -128,7 +209,16 @@ def account_info(account):
 def select(mode, only_after=None):
     if mode not in allowed_modes():
         raise Notice("账号选择与本机设置不一致。")
-    candidates = MODES[mode]
+    candidates = profile_modes()[mode]
+    if only_after is not None and desktop():
+        latest = account_info(only_after) if only_after in candidates else {}
+        if (
+            not isinstance(latest, dict)
+            or latest.get("verified") is not True
+            or latest.get("exhausted") is not True
+        ):
+            raise Notice("没有确认额度耗尽，停止重试。")
+        candidates = candidates[candidates.index(only_after) + 1 :]
     for account in candidates:
         info = account_info(account)
         if (
@@ -137,7 +227,7 @@ def select(mode, only_after=None):
             or type(info.get("exhausted")) is not bool
         ):
             raise Notice(
-                NAMES[account]
+                account_label(account)
                 + " 身份或用量无法核实。请检查 Gemini 网页登录和账号顺序。未发送材料。"
             )
         if info.get("exhausted") is True:
@@ -150,11 +240,16 @@ def select(mode, only_after=None):
 
 def describe_accounts():
     details = []
-    for account in NAMES if secondary_configured() else ["primary"]:
+    ids = (
+        desktop_plan()[0]
+        if desktop()
+        else (NAMES if secondary_configured() else ["primary"])
+    )
+    for account in ids:
         try:
             info = account_info(account)
         except Notice:
-            info = dict(name=NAMES[account], verified=False)
+            info = dict(name=account_label(account), verified=False)
         for w in info.get("windows", []):
             if w.get("reset"):
                 w["reset_local"] = time.strftime(
@@ -188,7 +283,7 @@ def request(path, body=None, account=None):
                 "Authorization": "Bearer " + key,
             }
             if account is not None:
-                if account not in NAMES:
+                if account not in (desktop_plan()[0] if desktop() else NAMES):
                     raise Notice("账号不在允许列表中。")
                 headers["X-Personal-Account"] = account
             conn.request("POST" if body else "GET", path, data, headers)
@@ -326,7 +421,9 @@ def validate(name, args):
             or len(value) > rule.get("maxLength", LIMIT)
         ):
             raise Notice("参数类型、长度或内容无效。")
-        if "enum" in rule and value not in rule["enum"]:
+        if "enum" in rule and value not in (
+            allowed_modes() if field == "mode" else rule["enum"]
+        ):
             raise Notice("不支持的选项。")
         total += len(value.encode())
         if total > LIMIT:
@@ -338,6 +435,12 @@ def validate(name, args):
 
 def check_binding():
     state = request("/v1/local/status")
+    if desktop():
+        return (
+            state.get("bridge") == 2
+            and state.get("configured") is True
+            and bool(desktop_plan()[0])
+        )
     return (
         isinstance(state, dict)
         and state.get("bridge") == 1
@@ -387,9 +490,10 @@ def content_of(result):
 def invoke(name, args):
     validate(name, args)
     if name == "switch_account":
+        order = profile_modes()[args["mode"]]
         save_preference(args["mode"])
         return json.dumps(
-            {"mode": preference(), "order": [NAMES[k] for k in MODES[args["mode"]]]},
+            {"mode": preference(), "order": [account_label(k) for k in order]},
             ensure_ascii=False,
         )
     if name == "status":
@@ -408,16 +512,21 @@ def invoke(name, args):
             "未接通指定的个人 Gemini 账号或模型。未发送材料，未切换匿名或其他账号。"
         )
     mode = preference()
+    rev = desktop_plan()[2] if desktop() else None
     account = select(mode)
-    if preference() != mode:
+    if preference() != mode or (desktop() and rev != desktop_plan()[2]):
         raise Notice("查询期间账号选择已更改，请重试。")
     try:
         return generate(name, args, route, account)
     except Limit:
-        if len(MODES[mode]) == 1 or account != MODES[mode][0] or preference() != mode:
+        if (
+            len(profile_modes()[mode]) == 1
+            or (not desktop() and account != MODES[mode][0])
+            or preference() != mode
+        ):
             raise
         alternate = select(mode, only_after=account)
-        if preference() != mode:
+        if preference() != mode or (desktop() and rev != desktop_plan()[2]):
             raise Notice("查询期间账号选择已更改，请重试。")
         return generate(name, args, route, alternate)
 
@@ -477,7 +586,7 @@ def generate(name, args, route, account):
         answer = answer[:40000] + "\n[已截断]"
     return (
         "Gemini 网页版（"
-        + NAMES[account]
+        + account_label(account)
         + "）外部参考，需独立核验。已验证 Neon High。\n"
         + answer
     )
@@ -504,7 +613,7 @@ def rpc(message):
             if ver in ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
             else "2025-11-25",
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "gemini_web", "version": "1.0.0"},
+            "serverInfo": {"name": "gemini_web", "version": "2.0.0"},
         }
     elif method == "ping":
         res["result"] = {}
@@ -514,6 +623,16 @@ def rpc(message):
             for name, tool in TOOLS.items()
             if name != "switch_account" or secondary_configured()
         ]
+        if desktop():
+            listed = json.loads(json.dumps(listed))
+            for item in listed:
+                if item["name"] == "switch_account":
+                    item["inputSchema"]["properties"]["mode"]["enum"] = list(
+                        allowed_modes()
+                    )
+                    item["description"] = (
+                        "仅在明确要求时切换当前授权列表中的账号。auto 按网页排序使用，slot-N 固定到已授权的序号。"
+                    )
         res["result"] = {"tools": listed}
     elif method == "tools/call":
         failed = True

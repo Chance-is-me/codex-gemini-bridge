@@ -43,3 +43,10 @@ secondary.enabled
 # Generated per-machine extensions
 chrome-extension/
 pair.json
+ui-ticket
+pair-ticket
+sync-at
+browser-id
+codex-location
+*.exe
+*.tar.gz

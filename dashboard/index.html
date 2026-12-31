@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN" data-gateway="v2">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gemini · 连接与用量</title>
+<style>
+:root{font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;--bg:#f5f7fb;--card:#fff;--text:#1b2639;--sub:#64748b;--line:#dfe5ee;--brand:#315cd1;--soft:#eef3ff;--ok:#087b66;--warn:#a6471e;--muted:#edf1f7;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#111620;--card:#1b2230;--text:#e8eef7;--sub:#a8b8ce;--line:#344052;--brand:#99b6ff;--soft:#263656;--ok:#5bdbbb;--warn:#ffad7d;--muted:#2e394b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}main{max-width:914px;padding:clamp(26px,6vh,70px) 22px;margin:auto}header,.bar,.buttons,.profile,label,footer{display:flex;gap:12px;align-items:center}header,.bar,footer{justify-content:space-between;flex-wrap:wrap}header{margin-bottom:25px}h1{font-size:27px;letter-spacing:-.6px;font-weight:650}h1,h2,p{margin:0}h2{font-size:18px;line-height:1.4}small,.sub,footer{font-size:13px;color:var(--sub)}
+.logo{font-size:35px;color:#6782eb}.tag{background:var(--soft);color:var(--brand);font-size:12px;padding:3px 8px;border-radius:7px}
+button,.button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;text-decoration:none;font:inherit;font-size:14px;font-weight:500;padding:9px 14px;cursor:pointer;white-space:nowrap}button:hover,.button:hover{border-color:var(--brand);color:var(--brand)}button:disabled{opacity:.52;cursor:default}button:focus-visible{outline:3px solid var(--brand)}.blue{background:#305bd3;color:white;border-color:#305bd3}.blue:hover{color:white;background:#2348b0}
+section,article{padding:22px 24px;border:1px solid var(--line);background:var(--card);border-radius:18px;margin-bottom:14px;box-shadow:0 2px 6px #09184105}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:18px}strong{font-weight:600}.steps p{color:var(--sub);font-size:14px;margin:7px 0 12px}.steps b{display:block;font-size:12px;color:var(--brand);margin-bottom:8px}.steps code{display:block;word-break:break-all;margin:5px 0;font-size:12px;user-select:all}
+#health{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}#health>div+div{border-left:1px solid var(--line);padding-left:20px}#health span{display:block;font-weight:600;margin:4px 0}.ok{color:var(--ok)}.warn{color:var(--warn)}
+#listing{margin-top:22px;margin-bottom:14px}.profile{flex-wrap:wrap}.avatar{width:42px;height:42px;display:grid;place-items:center;background:var(--soft);color:var(--brand);font-size:16px;font-weight:650;border-radius:50%}
+.measure{display:grid;grid-template-columns:1fr 1fr;gap:34px;margin-top:21px}.percent{font-size:21px;font-weight:620;letter-spacing:-.6px}progress{display:block;width:100%;height:8px;border:0;border-radius:10px;background:var(--muted);overflow:hidden;margin:5px 0}progress::-webkit-progress-bar{background:var(--muted)}progress::-webkit-progress-value{background:#5874dc;border-radius:9px}.week progress::-webkit-progress-value{background:#18a283}.ops button{padding:5px 9px;font-size:13px}.ops,.buttons{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.drag{cursor:grab}.over{outline:2px dashed var(--brand)}
+label{cursor:pointer;font-size:14px}input{accent-color:var(--brand);height:18px;width:18px;margin:0}#settings{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px}footer{padding:6px 2px 30px}a{color:var(--brand);text-underline-offset:4px}#alert{background:var(--soft);border-radius:10px;margin:0 0 18px;padding:12px 16px;overflow-wrap:anywhere}#empty{color:var(--sub);text-align:center;padding:16px 8px}[hidden]{display:none!important}
+@media(max-width:680px){main{padding:22px 14px}.steps,#health{grid-template-columns:1fr}#health{gap:8px}#health>div{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#health>div+div{padding:6px 0 0;border-left:none;border-top:1px solid var(--line)}section,article{padding:17px}.measure{gap:18px}.measure .bar{display:block}.percent{display:block}.profile{gap:9px}h1{font-size:23px}h2{font-size:17px}.ops button{font-size:12px}.bar{gap:10px}}
+</style>
+<main>
+<header><div class="profile"><span class="logo">✦</span><h1>Gemini 协作</h1><span class="tag">Neon High</span></div><div class="buttons"><button id="fix">诊断与修复</button><button id="refresh" class="blue">刷新用量</button></div></header>
+<p id="alert" role="status" hidden></p>
+<section id="intro" hidden>
+<div class="bar"><h2>连接 Chrome，选择你的账号</h2><button id="dismiss" hidden>完成</button></div>
+<div class="steps">
+<div><b>01</b><strong>加载扩展</strong><p>在 Chrome 打开 <code>chrome://extensions</code>开启开发者模式，选「加载已解压的扩展程序」。Mac 选择目录时可按 ⇧⌘G。</p><button id="copy">复制扩展目录</button><code id="path"></code></div>
+<div><b>02</b><strong>授权并勾选</strong><p>安装后从扩展页打开 Gemini。核对 Chrome 中看得到的账号，只勾选自己的账号，然后点「确认并连接」。</p><button id="open">选择账号</button></div>
+<div><b>03</b><strong>检查连接</strong><p>下方将显示身份和两个用量窗口的验证结果。重开 Codex，新建会话，说“请让 Gemini 给出独立方案”。</p><a href="https://gemini.google.com/app" rel="noreferrer noopener" target="_blank">打开 Gemini 网页 ↗</a></div>
+</div>
+</section>
+<section id="health"></section>
+<div class="bar" id="listing"><h2>账号与用量</h2><div class="buttons"><button id="add">＋ 添加或重新识别</button></div></div>
+<div id="rows"></div><p id="empty" hidden>尚未选择账号。连接后将自动核对身份并显示用量。</p>
+<section id="settings" hidden><label id="autoLabel"><input type="checkbox" id="auto">额度用完后按顺序切换</label><label><input type="checkbox" id="login">登录电脑后自动启动</label><small id="policy"></small></section>
+<footer><span id="local">仅供本机使用</span><div class="buttons"><button id="help">连接指引</button><a href="/admin/" rel="noreferrer" target="_blank">高级管理</a></div></footer>
+</main>
+<script nonce="__NONCE__">
+'use strict';
+const $=id=>document.getElementById(id), main=document.querySelector('main');
+let key=localStorage.getItem('dashboard')||'',state,drag,updated=0,seq=0,locks=0,lastRead=0,showIntro=false,hiddenIntro=false,notice=0,lastRefresh=0;
+const dt=s=>s?new Date(s*1000).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'未知';
+function el(tag,text,cls){let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
+function alertUser(msg){clearTimeout(notice);$('alert').textContent=msg;$('alert').hidden=!msg;if(msg)notice=setTimeout(()=>$('alert').hidden=true,8500)}
+async function post(url,data={}){
+ const r=await fetch('/status/'+url,{method:'POST',body:JSON.stringify(data),headers:{'Content-Type':'application/json','X-Dashboard':key},credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(12000)});
+ const obj=await r.json();if(!r.ok)throw Error(obj.error||'连接中断');return obj
+}
+function health(title,ok,text,note){
+ let v=el('div');v.append(el('small',title),el('span',text,ok?'ok':'warn'),el('small',note));return v
+}
+function move(i,j){let ids=state.accounts.map(a=>a.slot);ids.splice(j,0,...ids.splice(i,1));save(ids,state.auto)}
+function save(order,auto){return update('save',{order,auto,revision:state.revision})}
+function action(title,fn,disabled){let b=el('button',title);b.disabled=disabled;b.onclick=fn;return b}
+function render(){
+ const rows=state.accounts,valid=rows.filter(x=>x.verified).length,n=rows.length,owner=state.owner;
+ $('intro').hidden=!showIntro&&(hiddenIntro||!!n&&!!state.sync&&valid===n);
+ $('path').textContent=state.directory||'请重新打开安装程序，验证本机权限。';$('copy').disabled=!owner;
+ $('dismiss').hidden=!n;$('settings').hidden=!owner;
+ $('autoLabel').hidden=n<2;$('auto').checked=state.auto;$('login').checked=!!state.login;
+ $('fix').disabled=!owner||state.checking;$('add').disabled=!owner;$('open').disabled=!owner;
+ $('local').textContent='仅本机 · v'+state.version;
+ $('refresh').textContent=state.pending?'后台更新中':'刷新用量';$('refresh').disabled=state.pending;
+ const recent=state.sync&&Date.now()/1000-state.sync<1200;
+ $('health').replaceChildren(
+  health('Codex MCP',state.mcp,state.checking?'正在检查':state.mcp?'握手通过':'需检查',state.detected?'已检测到本机配置':'请先安装并登录 Codex'),
+  health('Chrome 扩展',recent,recent?'已同步':state.sync?'等待同步':'待连接',state.sync?'上次同步 '+dt(state.sync):'需本人授权'),
+  health('身份与用量',n&&valid===n,valid+' / '+n+' 已验证',state.pending?'正在逐个核对':valid===n&&n?'用量读取正常':'请检查登录状态'));
+ $('empty').hidden=n>0;
+ $('policy').textContent=state.auto?'第一项优先，仅在确认额度用尽后尝试下一项。':'仅使用第一项。';
+ if(!owner)$('policy').textContent='';
+ if(!owner&&!n)$('path').textContent='只读访问。请重新打开安装器进入设置。';
+ const frag=document.createDocumentFragment();
+ rows.forEach((r,i)=>{
+  let card=el('article'),top=el('div',null,'bar'),user=el('div',null,'profile'),name=el('div');
+  const status=r.verified?(r.paid?'付费账号':'个人账号'):r.reason==='identity'?'登录顺序或身份已变化，请重新选择':state.pending?'验证中':'状态未确认，请重新同步';
+  name.append(el('h2',r.alias+'  ·  /u/'+r.slot+'/'),el('small',status+(r.at?' · '+dt(r.at)+' 更新':''),r.verified?'':'warn'));
+  user.append(el('span',String(i+1),'avatar'),name,el('span',r.exhausted?'额度已用完':i===0?'主账号':state.auto?'备用':'未选用','tag'));
+  top.append(user);
+  if(owner){
+   let buttons=el('div',null,'ops');
+   if(n>1){
+    card.draggable=true;card.className='drag';card.ondragstart=e=>{drag=i;e.dataTransfer.setData('text/plain',String(i))};card.ondragend=()=>{drag=null;card.classList.remove('over')};
+    card.ondragover=e=>{if(Number.isInteger(drag)){e.preventDefault();card.classList.add('over')}};card.ondragleave=()=>card.classList.remove('over');
+    card.ondrop=e=>{e.preventDefault();card.classList.remove('over');if(Number.isInteger(drag)&&drag!==i)move(drag,i);drag=null};
+    if(i)buttons.append(action('设为首选',()=>move(i,0)));
+    buttons.append(action('上移',()=>move(i,i-1),!i),action('下移',()=>move(i,i+1),i===n-1));
+   }
+   buttons.append(action('移除',()=>{if(confirm('取消这个账号的协作权限？共享的浏览器会话不会因此退出。'))save(rows.filter(a=>a.slot!==r.slot).map(a=>a.slot),state.auto)}));
+   top.append(buttons);
+  }
+  card.append(top);
+  let usage=el('div',null,'measure');
+  for(const kind of ['5h','weekly']){
+    const w=r.windows?.find(b=>b.window===kind), column=el('div',null,kind==='5h'?'':'week'),head=el('div',null,'bar'),bar=el('progress');
+    head.append(el('span',kind==='5h'?'5 小时已用':'每周已用'),el('b',w?w.used+'%':'—','percent'));
+    bar.max=100;bar.value=w?.used||0;
+    column.append(head,bar,el('small',w?.reset?dt(w.reset)+' 重置':'等待用量信息'));usage.append(column)
+  }
+  card.append(usage);frag.append(card)
+ });
+ $('rows').replaceChildren(frag)
+}
+async function update(op='read',body={}){
+ if(locks&&op==='read'||Number.isInteger(drag))return;
+ const id=++seq;if(op!=='read')locks++;
+ try{
+  const data=await post(op,body);if(id<updated)return;
+  updated=id;state=data;lastRead=Date.now();render();
+  if(op==='repair')alertUser('已启动本机诊断与修复，扩展异常时请在 Chrome 重新加载。');
+  if(op==='save')alertUser('已保存，下次协作生效。')
+ }catch(e){alertUser(e.message.includes('请')?e.message:'本机服务暂不可用。请重新运行安装器。');if(state)render()}
+ finally{if(op!=='read')locks--}
+}
+async function openAccounts(){
+ if(state?.extension&&window.chrome?.runtime?.sendMessage){
+   try{if(await chrome.runtime.sendMessage(state.extension,{action:'choose'}))return}catch{}
+ }
+ showIntro=true;render();alertUser('请在 Chrome 中点本机协作扩展图标，选择「选择账号」。')
+}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(state.directory);alertUser('已复制目录。到 Chrome 扩展页选择「加载已解压的扩展程序」。')}catch{alertUser('请复制下方扩展目录。')}};
+$('add').onclick=$('open').onclick=openAccounts;
+$('help').onclick=()=>{showIntro=!showIntro;hiddenIntro=!showIntro;render()};
+$('dismiss').onclick=()=>{showIntro=false;hiddenIntro=true;render()};
+$('auto').onchange=()=>save(state.accounts.map(r=>r.slot),$('auto').checked);
+$('login').onchange=()=>update('login',{enabled:$('login').checked});
+$('fix').onclick=()=>update('repair');$('refresh').onclick=()=>update('refresh');
+(async()=>{
+ if(location.hash){let ticket=location.hash.slice(1);history.replaceState(null,'','/status');try{key=(await post('connect',{ticket})).owner;localStorage.setItem('dashboard',key)}catch{alertUser('链接已失效，请重新打开安装器。')}}
+ await update();
+ if(state&&!state.owner)alertUser('当前为只读页面。打开安装器即可进入本机管理模式。')
+ setInterval(()=>{if(document.hidden)return;
+  if(state&&!state.pending&&state.accounts.length&&Date.now()-lastRefresh>240000){lastRefresh=Date.now();update('refresh')}
+  else if(Date.now()-lastRead>(state?.pending||state?.checking||!state?.accounts?.length?1300:12000))update()
+ },1500)
+})();
+</script></html>

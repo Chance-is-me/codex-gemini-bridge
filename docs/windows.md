@@ -1,25 +1,9 @@
-# Windows 单账号版 · 先读我
+# Windows x64 安装与更新
 
-适用于 Windows 10 / 11 x64 电脑，先装好并登录 Codex。包内已有运行环境，无需另装 Git、Go、Python 或桌面状态面板。
+[下载 Windows x64 ZIP](https://github.com/Chance-is-me/codex-gemini-bridge/releases/latest/download/codex-gemini-bridge-windows-x64.zip)
 
-1. 下载发行页的 Windows x64 ZIP，点“全部解压”。不要在压缩包里直接运行。只使用可信来源的下载，先核对发行页的 SHA-256。
-2. 首次双击 1-Setup.cmd。它会先征求同意，输入 Y 后，填写自己在 Gemini 网页显示的个人邮箱并回车。输入时不显示字符。不要输入 Google 密码。它只配置一个账号，备份并合并你的 Codex 设置和协作规则。
-3. 双击 2-Start.cmd 运行本机网关。窗口可以最小化。双击 3-Status.url 打开 http://127.0.0.1:18083/status 。这里直接显示 5 小时和每周的已用比例及重置时间。单账号不显示切换开关。
-4. 在自己的 Chrome 个人资料里登录 Gemini。打开 chrome://extensions，启用开发者模式，点「加载已解压的扩展程序」，选择下面的目录。可以在文件资源管理器地址栏粘贴。
+1. Windows 10 / 11 x64，先安装 Codex 和 Chrome。在 ZIP 上选择「全部解压」，再双击文件夹里的 Setup.exe。不要单独拖出 EXE。内含运行环境，不需要 PowerShell 或终端。程序未做商业签名，请先核对下载来源与校验值，不要关闭安全软件。
+2. 在安装网页复制扩展目录。到 Chrome 的 `chrome://extensions` 开启开发者模式，点「加载已解压的扩展程序」，选 `%LOCALAPPDATA%\CodexGeminiBridge\chrome-extension`。
+3. 按 [扩展说明](extension.md) 识别并勾选本人要用的账号。一个账号就只勾一个。确认后返回网页看身份、5 小时及每周用量。重开 Codex 即可使用。
 
-%LOCALAPPDATA%\CodexGeminiBridge\chrome-extension
-
-5. 在扩展「设置」中阅读权限并确认启用。无需手动复制 Cookie 或管理口令。不要分享本机生成的扩展文件。扩展会把当前浏览器资料里 Gemini 可用的登录信息同步到本机网关，建议只登录自己的个人账号。
-6. 重开 Codex，在新对话里说“请让 Gemini 帮我检查一下这段公开示例”。也可以问“帮我查 Gemini 的剩余额度”。没点名让 Gemini 参与时，默认由 Codex 自己做。
-
-配置完成后回到用量页点「刷新」。打开页面会先显示上次数据，联网更新期间仍可阅读。用量记录只用于展示，实际调用会重新核验。升级后若已安装此目录的扩展，在 Chrome 扩展管理页点“重新加载”。网页只对本机开放，同一台电脑的其他本地用户也可能查看用量。
-
-从旧版升级时，先关闭旧网关和 Codex，完整解压新版并重新运行 1-Setup.cmd，保留原有登录配置。再运行新版 2-Start.cmd 和 3-Status.url。旧的快捷方式仍指向管理页。
-
-以后开机只需运行 2-Start.cmd，查状态打开 3-Status.url。页面需要本机网关运行。只有一个账号，额度用完就等待恢复，不自动换号。发送给 Gemini 的文字会交给 Google 处理，不要提交隐私和机密。
-
-这个版本在 Mac 上交叉编译，未在 Windows 实机上完成登录测试。程序没有商业代码签名。如遇安全提示，请先核对来源和校验值，不要关闭系统安全功能。
-
-## 停用
-
-在运行窗口按 Ctrl+C。需要解除 Codex 连接时，运行 4-Unlink.cmd 并确认。它只移除本工具添加的配置段。程序、会话和备份保留在 %LOCALAPPDATA%\CodexGeminiBridge 里。确认不再需要后自行删除该目录。如使用了上游扩展，也请停用扩展并按需结束对应 Google 会话。
+更新时退出 Codex，停止旧版手动启动的网关，解压新包后重新运行 Setup.exe 并在 Chrome 重新加载扩展。保留解压文件夹以便修复、再次启动或卸载。需要移除时运行 Uninstall.exe 并确认，最后在 Chrome 移除扩展。

@@ -194,6 +194,10 @@ func startDisplayRefresh() {
 }
 
 func mountDashboard(mux *http.ServeMux) {
+	if desktopMode() {
+		mountDesktop(mux)
+		return
+	}
 	dash.usage = [2]displayRow{}
 	b := make([]byte, 24)
 	if _, err := rand.Read(b); err != nil {
