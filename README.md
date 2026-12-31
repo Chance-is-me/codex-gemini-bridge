@@ -12,7 +12,13 @@
 
 **[下载 Windows x64 版](https://github.com/Chance-is-me/codex-gemini-bridge/releases/latest/download/codex-gemini-bridge-windows-x64.zip)** · [先读我](docs/windows.md) · [发行页和校验值](https://github.com/Chance-is-me/codex-gemini-bridge/releases/latest)
 
-解压后，首次运行 `1-Setup.cmd`，再运行 `2-Start.cmd`。打开 `3-Status.url`，在本机网页完成个人会话配置。之后直接用这个网页看状态，无需另装面板。Windows 包只绑定一个账号，不显示换号工具。包内自带运行环境，已交叉编译，尚未在 Windows 实机登录验证。
+解压后，首次运行 `1-Setup.cmd`，再运行 `2-Start.cmd`。双击 `3-Status.url` 打开[本机用量页](http://127.0.0.1:18083/status)。首次点击「管理登录会话」完成配置，日常看用量无需再进管理后台。Windows 包只绑定一个账号，不显示换号工具。包内自带运行环境，已交叉编译，尚未在 Windows 实机登录验证。
+
+### 轻量网页
+
+网页内嵌在网关中，不需要另装应用。首屏显示上一次成功查询的快照，后台更新 5 小时及每周已用比例和重置时间。单账号只展示自己的用量。双账号可在网页设置优先账号、切换固定模式，下一次协作生效。用量和登录信息都留在本机，GitHub 只分发代码和安装包。
+
+从 v1.0.0 升级，请先停止旧网关、退出 Codex，解压新版并重新运行 `1-Setup.cmd` 和 `2-Start.cmd`，再使用新版快捷方式。
 
 ## 怎样分工
 
@@ -37,7 +43,7 @@ flowchart LR
 
 ## 在 Codex 中直接调用
 
-项目采用 Python 标准库适配器和本地 Go 网关。Git 子模块锁定 [zexadev/gemini-web2api-go v4.37.0](https://github.com/zexadev/gemini-web2api-go/tree/56db53eac3fb45d290db4ece3e99b3c0c4c86b1a)，仓库附带配套补丁和测试，状态通过上游自带网页查看。
+项目采用 Python 标准库适配器和本地 Go 网关。Git 子模块锁定 [zexadev/gemini-web2api-go v4.37.0](https://github.com/zexadev/gemini-web2api-go/tree/56db53eac3fb45d290db4ece3e99b3c0c4c86b1a)，仓库附带配套补丁和测试，[轻量用量页](gateway/overlay/dashboard.html)与管理后台共用本机网关。
 
 **使用前先了解数据流。** 网页接入依赖非官方接口。本机网关持有登录会话，提交的文本会发给 Google。网页变化、会话过期、服务条款和账号限制都可能影响使用。请使用你获准使用的个人账号和可分享的内容。详见 [安全说明](SECURITY.md)。
 

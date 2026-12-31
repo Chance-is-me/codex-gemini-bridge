@@ -102,6 +102,7 @@ func localQuota(w http.ResponseWriter, r *http.Request) {
 	a := list[0]
 	invalidateXSRF(a.Cookie)
 	q := quotaFor(a, time.Now())
+	rememberQuota(slot, q)
 	if q.Error != "" || q.Tier < 1 {
 		unavailable()
 		return

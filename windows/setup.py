@@ -148,7 +148,8 @@ def run():
         raise SystemExit("请先运行 1-Setup.cmd。")
     if action == "start":
         print("网关运行期间请保留这个窗口，可最小化。按 Ctrl+C 停止。", flush=True)
-        print("本机管理页面  http://127.0.0.1:18083/admin/", flush=True)
+        print("用量与账号  http://127.0.0.1:18083/status", flush=True)
+        print("首次使用请点网页下方的「管理登录会话」。", flush=True)
         print("管理口令保存在", manage.STATE / "admin-token", flush=True)
         manage.start()
     raise SystemExit("未知操作。")

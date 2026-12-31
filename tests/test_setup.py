@@ -3,6 +3,7 @@ import http.client
 import io
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -78,13 +79,20 @@ class SetupTests(unittest.TestCase):
         (ROOT / "dist/gateway").exists(),
         "build with scripts/build-gateway.sh for integration",
     )
+    def test_single_dashboard(self):
+        self.run_gateway(False)
+
+    @unittest.skipUnless((ROOT / "dist/gateway").exists(), "build gateway first")
     def test_fresh_install_without_browser(self):
+        self.run_gateway(True)
+
+    def run_gateway(self, dual):
         with socket.socket() as probe:
             try:
                 probe.bind(("127.0.0.1", 18083))
             except OSError:
                 self.skipTest("Port already in use")
-        self.configure(True)
+        self.configure(dual)
         with contextlib.redirect_stdout(io.StringIO()):
             manage.install()
         env = {"HOME": str(self.home), "PATH": os.environ["PATH"]}
@@ -125,7 +133,33 @@ class SetupTests(unittest.TestCase):
                 return json.loads(result.stdout)
 
             self.assertFalse(call(["status"])["configured"])
-            self.assertEqual(call(["select", "secondary"])["mode"], "secondary")
+            client = http.client.HTTPConnection("127.0.0.1", 18083, timeout=5)
+            client.request("GET", "/status")
+            response = client.getresponse()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.getheader("Cache-Control"), "no-store")
+            page = response.read().decode()
+            token = re.search(r'<script nonce="([a-f0-9]+)">', page)[1]
+            self.assertNotIn("__INITIAL__", page)
+            self.assertNotIn("example.invalid", page)
+            for name in ["local.key", "admin-token"]:
+                self.assertNotIn((self.state/name).read_text().strip(), page)
+            headers = {"X-Local-View": token, "Content-Type": "application/json",
+                       "Origin": "http://127.0.0.1:18083"}
+            client.request("GET", "/status/state", headers=headers)
+            snapshot = json.load(client.getresponse())
+            self.assertEqual(len(snapshot["usage"]), 2 if dual else 1)
+            client.request("POST", "/status/mode", json.dumps(
+                {"mode": "secondary", "was": snapshot["mode"]}), headers)
+            response = client.getresponse()
+            response.read()
+            self.assertEqual(response.status, 200 if dual else 403)
+            self.assertEqual(call(["status"])["mode"], "secondary" if dual else "primary")
+            if dual:
+                self.assertEqual(call(["select", "auto"])["mode"], "auto")
+                client.request("GET", "/status/state", headers=headers)
+                self.assertEqual(json.load(client.getresponse())["mode"], "auto")
+            client.close()
             result = subprocess.run(
                 cli + ["call", "review"],
                 env=env,

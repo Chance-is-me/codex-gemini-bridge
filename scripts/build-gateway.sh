@@ -23,7 +23,7 @@ tar xf "$build/source.tar" -C "$build/src"
 cd "$build/src"
 git apply --no-index --check "$root/gateway/bridge.patch"
 git apply --no-index "$root/gateway/bridge.patch"
-cp "$root"/gateway/overlay/*.go internal/app/
+cp "$root"/gateway/overlay/*.go "$root"/gateway/overlay/dashboard.html internal/app/
 export GOWORK=off CGO_ENABLED=0
 go mod download
 go mod verify

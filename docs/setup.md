@@ -39,7 +39,9 @@ python3 -I -B scripts/manage.py init
 
 ## 网页查看状态和可选自启
 
-在浏览器打开 [本机管理页](http://127.0.0.1:18083/admin/) 查运行状态和会话健康度。也可以直接让 Codex 通过 accounts 工具查询 Gemini 用量。
+在浏览器打开 [用量与账号](http://127.0.0.1:18083/status)。首屏先显示上次数据，页面可见时按需刷新，失败时标明旧数据。未绑定会话时，点击「管理登录会话」前往[受口令保护的管理页](http://127.0.0.1:18083/admin/)。网页只展示通用账号名称，不展示个人邮箱。双账号模式的切换和 MCP 共用同一份偏好设置。
+
+从源码升级时，先停止旧网关并退出 Codex，更新代码后执行 `git submodule update --init --recursive`、`sh scripts/build-gateway.sh` 和 `python3 -I -B scripts/manage.py install`。不用重新初始化。按原方式启动网关，打开用量页。
 
 需要登录自启时，先停止手动启动的网关，再执行 `python3 -I -B scripts/manage.py enable`。若已启用，执行 `python3 -I -B scripts/manage.py disable` 停止并移除该启动项。Linux 可手动运行 start 或使用自己的服务管理器。
 
